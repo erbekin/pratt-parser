@@ -1,0 +1,9 @@
+[package]
+name = "pratt-parser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.100"
+color-print = "0.3.7"
+thiserror = "2.0.18"
