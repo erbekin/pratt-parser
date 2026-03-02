@@ -30,6 +30,7 @@ pub enum Token {
     RParen,
     Semicolon,
     Star,
+    StringLiteral {start : usize, end : usize},
     True,
 }
 impl Display for Token {
@@ -62,6 +63,7 @@ impl Display for Token {
             Token::Else => write!(f, "else"),
             Token::If => write!(f, "if"),
             Token::FloatLiteral(n) => write!(f, "float({})", n),
+            Token::StringLiteral { start, end } => write!(f, "strliteral({}, {})", start, end),
         }
     }
 }
@@ -96,6 +98,7 @@ impl Token {
             Token::Star => 40,
             Token::True => 0,
             Token::FloatLiteral(_) => 0,
+            Token::StringLiteral { start : _, end : _ } => 0,
         }
     }
     pub const fn rp(&self) -> isize {
@@ -147,45 +150,8 @@ impl Tokenizer {
                     self.token_buf.push(ident);
                 }
                 t if t.is_ascii_digit() => {
-                    let start = self.ip - 1;
-                    let mut end = start;
-                    while let Some(d) = self.look_ahead(0)
-                        && d.is_ascii_digit()
-                    {
-                        end += 1;
-                        self.next();
-                    }
-                    let tok = match (self.look_ahead(0), self.look_ahead(1)) {
-                        (Some(d1), Some(d2)) if d1 == b'.' && (d2.is_ascii_digit() || d2.is_ascii_whitespace()) => {
-                            self.next();
-                            end += 1;
-                            while let Some(d) = self.look_ahead(0)
-                                && d.is_ascii_digit()
-                            {
-                                end += 1;
-                                self.next();
-                            }
-                            let slice = &self.input[start..=end];
-                            let s = str::from_utf8(slice)?;
-                            println!("parsing: {}", s);
-                            Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
-                        }
-                        (Some(d1), None) if d1 == b'.' => {
-                            self.next();
-                            end += 1;
-                            let slice = &self.input[start..=end];
-                            let s = str::from_utf8(slice)?;
-                            println!("parsing: {}", s);
-                            Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
-                        }
-                        (None, None) | (Some(_), Some(_))=> {
-                            let slice = &self.input[start..=end];
-                            let s = str::from_utf8(slice)?;
-                            Token::IntLiteral(s.parse().context("TokenError: couldn't parse integer literal")?)
-                        }
-                        (_, _) => unreachable!("lookahead 0 cannot be None when lookahead 1 is Some")
-                    };
-
+                    let tok = self.int_float_literal(self.ip - 1)
+                        .context("Tokenizer::int_float_literal")?;
                     self.token_buf.push(tok);
                 }
                 b'*' => self.token_buf.push(Token::Star),
@@ -231,6 +197,11 @@ impl Tokenizer {
                         self.token_buf.push(Token::Bang);
                     }
                 }
+                // only case is string literal
+                b'"' => {
+                    let tok = self.string_literal(self.ip - 1)?;
+                    self.token_buf.push(tok);
+                }
                 t => {
                     bail!(
                         "TokenError: unrecognized character in the input stream : {}",
@@ -259,6 +230,86 @@ impl Tokenizer {
             b"else" => Token::Else,
             _ => Token::Ident { start, end }
         }
+    }
+    /// Parse integer and float literals
+    ///
+    /// cases:
+    ///
+    /// - 5 -> Int
+    /// - 5.\space -> Float
+    /// - 5.3 -> Float
+    ///
+    /// `start` is index of beginning of literal
+    fn int_float_literal(&mut self, start: usize) -> anyhow::Result<Token> {
+        // end is index of the last character (included)
+        let mut end = start;
+        // move 'end' to the last character of sequence
+        while let Some(d) = self.look_ahead(0)
+            && d.is_ascii_digit()
+        {
+            end += 1;
+            self.next();
+        }
+        // current character is not a digit
+        let tok = match (self.look_ahead(0), self.look_ahead(1)) {
+            (Some(d1), Some(d2)) if d1 == b'.' && (d2.is_ascii_digit() || d2.is_ascii_whitespace()) => {
+                self.next(); // consume '.'
+                end += 1;
+                while let Some(d) = self.look_ahead(0)
+                    && d.is_ascii_digit()
+                {
+                    end += 1;
+                    self.next();
+                }
+                // n
+                let slice = &self.input[start..=end];
+                let s = str::from_utf8(slice)?;
+                println!("parsing: {}", s);
+                Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
+            }
+            (Some(d1), None) if d1 == b'.' => {
+                self.next();
+                end += 1;
+                let slice = &self.input[start..=end];
+                let s = str::from_utf8(slice)?;
+                println!("parsing: {}", s);
+                Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
+            }
+            (None, None) | (Some(_), Some(_))=> {
+                let slice = &self.input[start..=end];
+                let s = str::from_utf8(slice)?;
+                Token::IntLiteral(s.parse().context("TokenError: couldn't parse integer literal")?)
+            }
+            (_, _) => unreachable!("lookahead 0 cannot be None when lookahead 1 is Some")
+        };
+        Ok(tok)
+    }
+    /// Parses utf-8 string literal.
+    ///
+    /// `start` is where the opening '"' are.
+    /// This function assumes ip points to the just next byte of '"' if any.
+    /// Unterminated literals will cause error.
+    ///
+    /// ## Return
+    ///
+    /// Returns StringLiteral token, indicating opening quote and closing quote indices.
+    fn string_literal(&mut self, start: usize) -> anyhow::Result<Token> {
+        let mut end = start;
+        // consume until unclosing double quote
+        while let Some(t) = self.next() {
+            end += 1;
+            if t == b'"' {
+                break;
+            }
+        }
+        // this is edge case where there is no next char after first quote
+        if end == start || self.input[end] != b'"'{
+            bail!("TokenError: unexpected eof, expected '\"'")
+        }
+
+        // that's it, notice end ends up pointing the closing quote if the
+        // previous edge case didnt happened (at this point of code it didnt)
+        Ok(Token::StringLiteral { start, end })
     }
     fn next(&mut self) -> Option<u8> {
         match self.input.get(self.ip) {

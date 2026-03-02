@@ -12,5 +12,10 @@
 use pratt_parser::repl::{ReplConfig, repl};
 
 fn main() -> anyhow::Result<()> {
-    repl(&ReplConfig::default())
+    repl(&ReplConfig {
+        debug_ast: false,
+        debug_constant_table: true,
+        debug_env : true,
+        ..Default::default()
+    })
 }

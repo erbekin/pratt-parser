@@ -42,3 +42,54 @@ where
         }
     }
 }
+
+pub mod core_functions {
+    use std::collections::HashMap;
+
+    use crate::{constbl::ConstantId, native::NativeFunctionBuilder, runtime::RuntimeBuilder, value::Value};
+
+    pub fn define_all(builder: &mut RuntimeBuilder) {
+        native_sqrt(builder);
+        native_type_str(builder);
+    }
+
+    fn intern_meta_type_strings(builder: &mut RuntimeBuilder) -> HashMap<&'static str, ConstantId> {
+        use crate::value::consts::*;
+        let mut map = HashMap::new();
+        for s in [
+            VALUE_META_TYPE_INT,
+            VALUE_META_TYPE_FLOAT,
+            VALUE_META_TYPE_BOOL,
+            VALUE_META_TYPE_STRING,
+            VALUE_META_TYPE_UNIT,
+            VALUE_META_TYPE_FUNCTION,
+            VALUE_META_TYPE_NATIVE_FUNCTION,
+        ] {
+            map.insert(s, builder.add_intern_string(s.to_owned()));
+        }
+        map
+    }
+
+    fn native_type_str(builder: &mut RuntimeBuilder) {
+        let cid_map = intern_meta_type_strings(builder);
+        builder.define_native(NativeFunctionBuilder::new("typestr", 1, move |args| {
+            let v = &args[0];
+            let cid = cid_map.get(v.meta_type()).expect("native_type_str this was intern string");
+            Ok(Value::String(*cid))
+        }))
+    }
+
+    fn native_sqrt(builder: &mut RuntimeBuilder) {
+        builder.define_native(NativeFunctionBuilder::new("sqrt", 1, |args| {
+            let v = &args[0];
+            match v {
+                Value::Float(f) => {
+                    Ok(Value::Float(f.sqrt()))
+                }
+                t => {
+                    Err(anyhow::anyhow!("sqrt: expected type <float> got {}", t.meta_type()))
+                }
+            }
+        }));
+    }
+}

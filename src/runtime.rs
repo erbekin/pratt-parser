@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+use std::io::{self, Write};
 use std::{cell::RefCell, rc::Rc};
 
 use anyhow::{anyhow, bail};
@@ -30,6 +32,22 @@ impl Runtime {
     pub fn eval(&mut self, expr: Expr) -> anyhow::Result<Value> {
         let res = self.eval_expr(&expr);
         res
+    }
+
+    /// Display some value in context of runtime.
+    /// For now, this is used for string display
+    /// other value types is displayed trivially
+    pub fn display_value<W: Write>(&self, writer: &mut W, value: &Value) -> io::Result<()> {
+        match value {
+            Value::String(s) => {
+                let str = self.get_constant(*s).ok_or(io::Error::other("display_value: intern string was not found"))?;
+                write!(writer, "\"{}\"", str)?;
+            }
+            other => {
+                write!(writer, "{}", other)?;
+            }
+        }
+        Ok(())
     }
 
     fn get_constant(&self, id: ConstantId) -> Option<Rc<str>> {
@@ -407,30 +425,33 @@ pub(crate) mod env {
 
 pub struct RuntimeBuilder {
     native_functions: Vec<Rc<RefCell<dyn NativeFunction>>>,
+    rt : Runtime,
 }
 impl RuntimeBuilder {
     pub fn new() -> Self {
         Self {
             native_functions: Vec::new(),
+            rt : Runtime::new(),
         }
     }
-    pub fn define_native<T: NativeFunction + 'static>(mut self, native_fn: T) -> Self {
+    pub fn define_native<T: NativeFunction + 'static>(&mut self, native_fn: T){
         self.native_functions.push(Rc::new(RefCell::new(native_fn)));
-        self
     }
-    pub fn build(self) -> Runtime {
-        let mut rt = Runtime::new();
-        let mut borrow = rt.current_env.borrow_mut();
+    pub fn add_intern_string(&mut self, s : String) -> ConstantId {
+        self.rt.constants.intern(Cow::Owned(s))
+    }
+    pub fn build(mut self) -> Runtime {
+        let mut borrow = self.rt.current_env.borrow_mut();
         for native in self.native_functions {
             let var = {
-                let borrow = native.borrow();
-                let name = borrow.name();
-                let id = rt.constants.intern(name.into());
-                rt.constants.get(id).expect("this was intern string")
+                let nat_borrow = native.borrow();
+                let name = nat_borrow.name();
+                let id = self.rt.constants.intern(name.into());
+                self.rt.constants.get(id).expect("this was intern string")
             };
             borrow.def_var(var, Value::NativeFunction(native));
         }
         drop(borrow);
-        rt
+        self.rt
     }
 }

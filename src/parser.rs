@@ -47,6 +47,10 @@ impl<'c> Parser<'c> {
         match self.next() {
             Some(Token::IntLiteral(t)) => Ok(Expr::Literal(Value::Int(t))),
             Some(Token::FloatLiteral(f)) => Ok(Expr::Literal(Value::Float(f))),
+            Some(Token::StringLiteral { start, end }) => {
+                let cid = self.intern(start + 1, end - 1)?;
+                Ok(Expr::Literal(Value::String(cid)))
+            }
             Some(Token::True) => Ok(Expr::Literal(Value::Bool(true))),
             Some(Token::False) => Ok(Expr::Literal(Value::Bool(false))),
             Some(Token::LParen) => {

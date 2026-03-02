@@ -1,8 +1,10 @@
-use std::io::Write as _;
+use std::io::{Write as _, stdout};
 
 use color_print::{cprintln, cstr};
 
-use crate::{native::NativeFunctionBuilder, parser::Parser, runtime::RuntimeBuilder, token::Tokenizer, value::Value};
+use crate::{
+    parser::Parser, runtime::{Runtime, RuntimeBuilder}, token::Tokenizer,
+};
 
 /// prints the text and flushes the stdout
 fn printflush(text: &str) {
@@ -12,18 +14,17 @@ fn printflush(text: &str) {
 
 
 
+fn build_runtime() -> Runtime {
+    let mut runtime_builder = RuntimeBuilder::new();
+
+    crate::native::core_functions::define_all(&mut runtime_builder);
+    runtime_builder.build()
+}
+
 /// Runs the REPL
 pub fn repl(config: &ReplConfig) -> anyhow::Result<()> {
     let mut input_buf = String::new();
-    let mut runtime = RuntimeBuilder::new()
-        .define_native(
-            NativeFunctionBuilder::new("print", 1, |args| {
-                let v = &args[0];
-                println!("{}", v);
-                Ok(Value::Unit)
-            })
-        )
-        .build();
+    let mut runtime = build_runtime();
     loop {
         printflush(cstr!("<green>expression #</> "));
         input_buf.clear();
@@ -54,7 +55,8 @@ pub fn repl(config: &ReplConfig) -> anyhow::Result<()> {
                                     runtime.debug_constant_table();
                                 }
                                 cprintln!("<blue>-----------------------------------</>");
-                                println!("{}", r);
+                                runtime.display_value(&mut stdout(), &r)?;
+                                println!();
                             }
                             Err(e) => {
                                 cprintln!("<red>RuntimeError:</> {:?}", e);
@@ -78,14 +80,14 @@ pub fn repl(config: &ReplConfig) -> anyhow::Result<()> {
 pub struct ReplConfig {
     pub debug_ast: bool,
     pub debug_env: bool,
-    pub debug_constant_table : bool,
+    pub debug_constant_table: bool,
 }
 impl Default for ReplConfig {
     fn default() -> Self {
         Self {
             debug_ast: true,
             debug_env: true,
-            debug_constant_table : true,
+            debug_constant_table: true,
         }
     }
 }
