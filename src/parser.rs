@@ -166,6 +166,7 @@ impl<'c> Parser<'c> {
             | Token::LessThan
             | Token::GreaterEqual
             | Token::LessEqual
+            | Token::GreaterThan
             | Token::BangEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), op)),
             o => bail!("invalid binary op: {}", o),
         }

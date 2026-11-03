@@ -76,6 +76,7 @@ impl Runtime {
                     Token::EqualEqual => match (left, right) {
                         (Value::Bool(a), Value::Bool(b)) => Value::Bool(a == b),
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a == b),
+                        (Value::String(a), Value::String(b)) => Value::Bool(a == b),
                         (l, r) => bail!(
                             "Cannot perform equality check between {} and {}",
                             l.meta_type(),

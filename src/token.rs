@@ -264,7 +264,7 @@ impl Tokenizer {
                 // n
                 let slice = &self.input[start..=end];
                 let s = str::from_utf8(slice)?;
-                println!("parsing: {}", s);
+                // println!("parsing: {}", s);
                 Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
             }
             (Some(d1), None) if d1 == b'.' => {
@@ -272,7 +272,7 @@ impl Tokenizer {
                 end += 1;
                 let slice = &self.input[start..=end];
                 let s = str::from_utf8(slice)?;
-                println!("parsing: {}", s);
+                // println!("parsing: {}", s);
                 Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
             }
             (None, None) | (Some(_), Some(_))=> {
