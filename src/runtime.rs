@@ -585,4 +585,93 @@ mod tests {
         let after = eval_str(&mut rt, "sentinel").unwrap();
         assert!(matches!(after, Value::Int(99)));
     }
+
+    #[test]
+    fn int_literal_before_eof_single_char() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(&mut rt, "(25)").unwrap();
+        assert!(matches!(val, Value::Int(25)));
+    }
+
+    #[test]
+    fn clock_returns_positive_monotonic_float() {
+        let mut builder = RuntimeBuilder::new();
+        crate::native::core_functions::define_all(&mut builder);
+        let mut rt = builder.build();
+
+        let t1 = match eval_str(&mut rt, "clock()").unwrap() {
+            Value::Float(f) => f,
+            other => panic!("expected float, got {}", other.meta_type()),
+        };
+        let t2 = match eval_str(&mut rt, "clock()").unwrap() {
+            Value::Float(f) => f,
+            other => panic!("expected float, got {}", other.meta_type()),
+        };
+        assert!(t1 > 0.0);
+        assert!(t2 >= t1);
+    }
+
+    #[test]
+    #[ignore]
+    fn benchmark_interpreter() {
+        let mut builder = RuntimeBuilder::new();
+        crate::native::core_functions::define_all(&mut builder);
+        let mut rt = builder.build();
+
+        fn now_clock(rt: &mut Runtime) -> f64 {
+            match eval_str(rt, "clock()").unwrap() {
+                Value::Float(f) => f,
+                other => panic!("expected float, got {}", other.meta_type()),
+            }
+        }
+
+        fn run_bench(rt: &mut Runtime, label: &str, expr_src: &str) {
+            let t0 = now_clock(rt);
+            let res = eval_str(rt, expr_src).unwrap();
+            let t1 = now_clock(rt);
+            let ms = (t1 - t0) * 1000.0;
+            println!("{label:<32} => {res:<24} ({ms:.3} ms)");
+        }
+
+        // 1. Recursive Fibonacci
+        eval_str(
+            &mut rt,
+            "let rfib(n) = if n < 2 { n } else { rfib(n - 1) + rfib(n - 2) }",
+        )
+        .unwrap();
+        run_bench(&mut rt, "rfib(25)", "rfib(25)");
+        run_bench(&mut rt, "rfib(28)", "rfib(28)");
+
+        // 2. Iterative while-loop sum
+        run_bench(
+            &mut rt,
+            "while sum(1..=100000)",
+            "while i < 100000 using { let i = 0; let s = 0; s } do { i = i + 1; s = s + i; s }",
+        );
+
+        // 3. Iterative Fibonacci repeated 1000x
+        eval_str(
+            &mut rt,
+            "let ifib(n) = while i < n using { let a = 0; let b = 1; let i = 0; a } do { let next = a + b; a = b; b = next; i = i + 1; a }",
+        )
+        .unwrap();
+        run_bench(
+            &mut rt,
+            "ifib(80) x 1000",
+            "while k < 1000 using { let k = 0; let last = 0; last } do { last = ifib(80); k = k + 1; last }",
+        );
+
+        // 4. Closure counter called 100000x
+        eval_str(
+            &mut rt,
+            "let make_counter() = { let c = 0; let inc() = { c = c + 1; c }; inc }",
+        )
+        .unwrap();
+        eval_str(&mut rt, "let next = make_counter()").unwrap();
+        run_bench(
+            &mut rt,
+            "closure counter x 100000",
+            "while i < 100000 using { let i = 0; let last = 0; last } do { last = next(); i = i + 1; last }",
+        );
+    }
 }

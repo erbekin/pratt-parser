@@ -289,12 +289,12 @@ impl Tokenizer {
                 // println!("parsing: {}", s);
                 Token::FloatLiteral(s.parse().context("TokenError: couldn't parse float literal")?)
             }
-            (None, None) | (Some(_), Some(_))=> {
+            (None, None) | (Some(_), _)=> {
                 let slice = &self.input[start..=end];
                 let s = str::from_utf8(slice)?;
                 Token::IntLiteral(s.parse().context("TokenError: couldn't parse integer literal")?)
             }
-            (_, _) => unreachable!("lookahead 0 cannot be None when lookahead 1 is Some")
+            (None, Some(_)) => unreachable!("lookahead 0 cannot be None when lookahead 1 is Some")
         };
         Ok(tok)
     }

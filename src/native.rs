@@ -51,6 +51,7 @@ pub mod core_functions {
     pub fn define_all(builder: &mut RuntimeBuilder) {
         native_sqrt(builder);
         native_type_str(builder);
+        native_clock(builder);
     }
 
     fn intern_meta_type_strings(builder: &mut RuntimeBuilder) -> HashMap<&'static str, ConstantId> {
@@ -90,6 +91,15 @@ pub mod core_functions {
                     Err(anyhow::anyhow!("sqrt: expected type <float> got {}", t.meta_type()))
                 }
             }
+        }));
+    }
+
+    fn native_clock(builder: &mut RuntimeBuilder) {
+        builder.define_native(NativeFunctionBuilder::new("clock", 0, |_args| {
+            let duration = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|e| anyhow::anyhow!("clock: {}", e))?;
+            Ok(Value::Float(duration.as_secs_f64()))
         }));
     }
 }
