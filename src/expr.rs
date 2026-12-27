@@ -1,12 +1,57 @@
 use std::{fmt::Display, rc::Rc};
 
-use crate::{constbl::ConstantId, token::Token, value::Value};
+use crate::{constbl::ConstantId, value::Value};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Eq,
+    Neq,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl Display for BinOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            BinOp::Add => "+",
+            BinOp::Sub => "-",
+            BinOp::Mul => "*",
+            BinOp::Eq => "==",
+            BinOp::Neq => "!=",
+            BinOp::Lt => "<",
+            BinOp::Le => "<=",
+            BinOp::Gt => ">",
+            BinOp::Ge => ">=",
+        };
+        write!(f, "{}", s)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnaryOp {
+    Neg,
+    Not,
+}
+
+impl Display for UnaryOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            UnaryOp::Neg => "-",
+            UnaryOp::Not => "!",
+        };
+        write!(f, "{}", s)
+    }
+}
 
 #[derive(Clone)]
 pub enum Expr {
-    Binary(Box<Expr>, Box<Expr>, Token),
-    Unary(Box<Expr>, Token),
+    Binary(Box<Expr>, Box<Expr>, BinOp),
+    Unary(Box<Expr>, UnaryOp),
     DefVar(DefVarState),
     GetVar(ConstantId),
     SetVar(ConstantId, Box<Expr>),

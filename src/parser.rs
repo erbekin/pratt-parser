@@ -3,7 +3,7 @@ use std::{fmt::{Debug, Display}, ops::AddAssign, rc::Rc};
 use anyhow::{Context, bail};
 
 use crate::{
-    constbl::{ConstantId, ConstantTable}, expr::{DefFuncState, DefVarState, Expr}, token::{Token, Tokens}, value::Value
+    constbl::{ConstantId, ConstantTable}, expr::{BinOp, DefFuncState, DefVarState, Expr, UnaryOp}, token::{Token, Tokens}, value::Value
 };
 
 pub struct Parser<'c> {
@@ -68,13 +68,13 @@ impl<'c> Parser<'c> {
                 let e = self
                     .expr(Token::Minus.np())
                     .context(self.error("expect expression after unary minus '-'"))?;
-                Ok(Expr::Unary(Box::new(e), Token::Minus))
+                Ok(Expr::Unary(Box::new(e), UnaryOp::Neg))
             }
             Some(Token::Bang) => {
                 let e = self
                     .expr(Token::Bang.np())
                     .context(self.error("expect expression after unary bang '!'"))?;
-                Ok(Expr::Unary(Box::new(e), Token::Bang))
+                Ok(Expr::Unary(Box::new(e), UnaryOp::Not))
             }
             Some(Token::Ident {start, end}) => {
                 let const_id = self.intern(start, end)?;
@@ -192,15 +192,15 @@ impl<'c> Parser<'c> {
                 self.consume_if(|t| t == &Token::RParen, self.error("expected right paren after arg list"))?;
                 Ok(Expr::Call(Box::new(left), arg_list.into()))
             }
-            Token::Star
-            | Token::Plus
-            | Token::Minus
-            | Token::EqualEqual
-            | Token::LessThan
-            | Token::GreaterEqual
-            | Token::LessEqual
-            | Token::GreaterThan
-            | Token::BangEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), op)),
+            Token::Star => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Mul)),
+            Token::Plus => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Add)),
+            Token::Minus => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Sub)),
+            Token::EqualEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Eq)),
+            Token::LessThan => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Lt)),
+            Token::GreaterEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Ge)),
+            Token::LessEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Le)),
+            Token::GreaterThan => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Gt)),
+            Token::BangEqual => Ok(Expr::Binary(Box::new(left), Box::new(self.expr(op.rp())?), BinOp::Neq)),
             o => bail!("invalid binary op: {}", o),
         }
     }

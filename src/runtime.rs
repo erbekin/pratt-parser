@@ -10,9 +10,8 @@ use crate::native::NativeFunction;
 use crate::value::FunctionDef;
 use crate::value::Value;
 use crate::{
-    expr::{DefFuncState, DefVarState, Expr},
+    expr::{BinOp, DefFuncState, DefVarState, Expr, UnaryOp},
     runtime::env::Environment,
-    token::Token,
 };
 
 pub struct Runtime {
@@ -55,25 +54,25 @@ impl Runtime {
     }
     fn eval_expr(&mut self, expr: &Expr) -> anyhow::Result<Value> {
         match expr {
-            Expr::Binary(a, b, op_token) => {
+            Expr::Binary(a, b, op) => {
                 let left = self.eval_expr(a)?;
                 let right = self.eval_expr(b)?;
-                let result = match op_token {
-                    Token::Star => match (left, right) {
+                let result = match op {
+                    BinOp::Mul => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Int(a * b),
                         (l, r) => bail!("Cannot multiply {} with {}", l.meta_type(), r.meta_type()),
                     },
-                    Token::Plus => match (left, right) {
+                    BinOp::Add => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Int(a + b),
                         (l, r) => bail!("Cannot add {} to {}", l.meta_type(), r.meta_type()),
                     },
-                    Token::Minus => match (left, right) {
+                    BinOp::Sub => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Int(a - b),
                         (l, r) => {
                             bail!("Cannot substract {} from {}", r.meta_type(), l.meta_type())
                         }
                     },
-                    Token::EqualEqual => match (left, right) {
+                    BinOp::Eq => match (left, right) {
                         (Value::Bool(a), Value::Bool(b)) => Value::Bool(a == b),
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a == b),
                         (Value::String(a), Value::String(b)) => Value::Bool(a == b),
@@ -83,7 +82,7 @@ impl Runtime {
                             r.meta_type()
                         ),
                     },
-                    Token::LessThan => match (left, right) {
+                    BinOp::Lt => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a < b),
                         (l, r) => bail!(
                             "Cannot compare type {} with type {} using operator '<'",
@@ -91,7 +90,7 @@ impl Runtime {
                             l.meta_type()
                         ),
                     },
-                    Token::GreaterThan => match (left, right) {
+                    BinOp::Gt => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a > b),
                         (l, r) => bail!(
                             "Cannot compare type {} with type {} using operator '>'",
@@ -99,7 +98,7 @@ impl Runtime {
                             l.meta_type()
                         ),
                     },
-                    Token::LessEqual => match (left, right) {
+                    BinOp::Le => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a <= b),
                         (l, r) => bail!(
                             "Cannot compare type {} with type {} using operator '<='",
@@ -107,7 +106,7 @@ impl Runtime {
                             l.meta_type()
                         ),
                     },
-                    Token::GreaterEqual => match (left, right) {
+                    BinOp::Ge => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a >= b),
                         (l, r) => bail!(
                             "Cannot compare type {} with type {} using operator '>='",
@@ -115,7 +114,7 @@ impl Runtime {
                             l.meta_type()
                         ),
                     },
-                    Token::BangEqual => match (left, right) {
+                    BinOp::Neq => match (left, right) {
                         (Value::Int(a), Value::Int(b)) => Value::Bool(a != b),
                         (Value::Bool(a), Value::Bool(b)) => Value::Bool(a != b),
                         (l, r) => bail!(
@@ -124,9 +123,6 @@ impl Runtime {
                             l.meta_type()
                         ),
                     },
-                    t => {
-                        bail!("invalid binary op: {}", t)
-                    }
                 };
                 Ok(result)
             }
@@ -196,20 +192,17 @@ impl Runtime {
                 }
             }
             Expr::Literal(a) => Ok(a.clone()),
-            Expr::Unary(expr, token) => {
+            Expr::Unary(expr, op) => {
                 let v = self.eval_expr(expr)?;
-                match token {
-                    Token::Minus => match v {
+                match op {
+                    UnaryOp::Neg => match v {
                         Value::Int(n) => Ok(Value::Int(-n)),
                         other => Err(anyhow!("cannot negate a {}", other.meta_type())),
                     },
-                    Token::Bang => match v {
+                    UnaryOp::Not => match v {
                         Value::Bool(b) => Ok(Value::Bool(!b)),
                         other => Err(anyhow!("cannot logic complement {}", other.meta_type())),
                     },
-                    _ => {
-                        bail!("invalid unary operator")
-                    }
                 }
             }
 
