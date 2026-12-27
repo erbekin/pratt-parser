@@ -594,6 +594,19 @@ mod tests {
     }
 
     #[test]
+    fn equal_is_right_associative() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(&mut rt, "{ let a = 0; let b = 0; a = b = 5 }").unwrap();
+        assert!(matches!(val, Value::Int(5)));
+
+        let both = eval_str(&mut rt, "{ let a = 0; let b = 0; a = b = 5; a + b }").unwrap();
+        assert!(matches!(both, Value::Int(10)));
+
+        let let_chain = eval_str(&mut rt, "{ let a = 0; let x = a = 7; x + a }").unwrap();
+        assert!(matches!(let_chain, Value::Int(14)));
+    }
+
+    #[test]
     fn clock_returns_positive_monotonic_float() {
         let mut builder = RuntimeBuilder::new();
         crate::native::core_functions::define_all(&mut builder);

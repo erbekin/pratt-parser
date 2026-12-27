@@ -84,7 +84,7 @@ impl Token {
             Token::Echo => -992,
             Token::Else => -990,
             Token::Eof => -1000,
-            Token::Equal => 2,
+            Token::Equal => 10,
             Token::EqualEqual => 20,
             Token::False => 0,
             Self::GreaterEqual => 25,
@@ -113,7 +113,7 @@ impl Token {
     pub const fn rp(&self) -> isize {
         match self {
             // equal is right associative
-            Token::Equal => 10,
+            Token::Equal => 9,
             Token::LParen => 0,
             Token::If => 0,
             Token::While => 0,
