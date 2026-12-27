@@ -93,7 +93,7 @@ impl Token {
             Token::IntLiteral(_) => 0,
             Token::Plus => 30,
             Token::RBrace => -990,
-            Token::RParen => -100,
+            Token::RParen => -990,
             Token::Semicolon => -10,
             Token::Star => 40,
             Token::True => 0,
