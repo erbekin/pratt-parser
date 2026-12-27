@@ -116,6 +116,39 @@ impl<'c> Parser<'c> {
                 Ok(Expr::If(Box::new(cond_expr), Box::new(if_body), Box::new(else_body)))
 
             }
+            Some(Token::While) => {
+                let cond = self
+                    .expr(Token::While.np())
+                    .context(self.error("expected condition after 'while'"))?;
+                let using = if self.try_eat(|t| t == &Token::Using) == Some(true) {
+                    self.consume_if(
+                        |t| t == &Token::LBrace,
+                        self.error("expected '{' after 'using'"),
+                    )?;
+                    Some(
+                        self.parse_block_items()
+                            .context(self.error("expected block after 'using'"))?,
+                    )
+                } else {
+                    None
+                };
+                self.consume_if(
+                    |t| t == &Token::Do,
+                    self.error("expected 'do' in while expression"),
+                )?;
+                self.consume_if(
+                    |t| t == &Token::LBrace,
+                    self.error("expected '{' after 'do'"),
+                )?;
+                let body = self
+                    .parse_block_expr()
+                    .context(self.error("expected body of 'while'"))?;
+                Ok(Expr::While {
+                    cond: Box::new(cond),
+                    using,
+                    body: Box::new(body),
+                })
+            }
             Some(t) => Err(self.error(format!("invalid nud token: {}", t))),
 
             None => Err(self.error("unexpected end of tokens")),
@@ -241,23 +274,30 @@ impl<'c> Parser<'c> {
         // self.consume_if(|t| t == &Token::RParen, self.error("expected right paren after parameter list"))?;
         Ok(param_vec)
     }
-    /// parses "{" expr "}" syntax. Assumes first LParen consumed in nud
+    /// parses "{" expr "}" syntax. Assumes opening '{' consumed in nud
     fn parse_block_expr(&mut self) -> anyhow::Result<Expr> {
+        Ok(Expr::Block(self.parse_block_items()?))
+    }
+
+    fn parse_block_items(&mut self) -> anyhow::Result<Box<[Expr]>> {
         // unit
         if let Some(true) = self.try_eat(|t| t == &Token::RBrace) {
-            return Ok(Expr::Block(Vec::new().into()));
+            return Ok(Vec::new().into());
         }
         let mut expressions = Vec::new();
         loop {
             let e = self.expr(Token::LBrace.np())?;
             expressions.push(e);
             if let Some(true) = self.try_eat(|t| t == &Token::Semicolon) {
+                if matches!(self.peek(), Some(Token::RBrace)) {
+                    break;
+                }
             } else {
                 break;
             }
         }
         self.consume_if(|t| t == &Token::RBrace, self.error("expected closing '}'"))?;
-        Ok(Expr::Block(expressions.into()))
+        Ok(expressions.into())
     }
 
     fn intern(&mut self, start: usize, end: usize) -> anyhow::Result<ConstantId> {

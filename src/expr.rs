@@ -11,6 +11,11 @@ pub enum Expr {
     GetVar(ConstantId),
     SetVar(ConstantId, Box<Expr>),
     If(Box<Expr>, Box<Expr>, Box<Expr>),
+    While {
+        cond: Box<Expr>,
+        using: Option<Box<[Expr]>>,
+        body: Box<Expr>,
+    },
     DefFunc(DefFuncState),
     Grouping(Box<Expr>),
     Call(Box<Expr>, Box<[Expr]>),
@@ -75,6 +80,16 @@ impl Display for Expr {
                 Ok(())
             },
             Expr::If(expr, expr1, expr2) => write!(f, "if({})({})-else({})", expr, expr1, expr2),
+            Expr::While { cond, using, body } => match using {
+                Some(init_exprs) => {
+                    write!(f, "while({})-using[", cond)?;
+                    for e in init_exprs.iter() {
+                        write!(f, "({})", e)?;
+                    }
+                    write!(f, "]-do({})", body)
+                }
+                None => write!(f, "while({})-do({})", cond, body),
+            },
         }
     }
 }

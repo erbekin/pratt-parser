@@ -252,6 +252,41 @@ impl Runtime {
                     self.eval_expr(else_body)
                 }
             }
+            Expr::While { cond, using, body } => {
+                let outer = Rc::clone(&self.current_env);
+                let loop_env = Rc::new(RefCell::new(Environment::new_inner(outer.clone())));
+                self.current_env = loop_env;
+
+                let result = (|| {
+                    let mut last_val = Value::Unit;
+                    if let Some(init_exprs) = using {
+                        for e in init_exprs.iter() {
+                            last_val = self.eval_expr(e)?;
+                        }
+                    }
+
+                    loop {
+                        let cond_val = self.eval_expr(cond)?;
+                        let is_true = match cond_val {
+                            Value::Bool(b) => b,
+                            other => {
+                                bail!(
+                                    "in while expression: expected a boolean value but found: {}",
+                                    other.meta_type()
+                                )
+                            }
+                        };
+                        if !is_true {
+                            break;
+                        }
+                        last_val = self.eval_expr(body)?;
+                    }
+                    Ok(last_val)
+                })();
+
+                self.current_env = outer;
+                result
+            }
         }
     }
 
@@ -457,5 +492,97 @@ impl RuntimeBuilder {
         }
         drop(borrow);
         self.rt
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{parser::Parser, token::Tokenizer};
+
+    fn eval_str(rt: &mut Runtime, src: &str) -> anyhow::Result<Value> {
+        let tokens = Tokenizer::new(src.to_owned()).tokenize()?;
+        let expr = Parser::new(tokens, rt.get_constant_table_mut()).parse()?;
+        rt.eval(expr)
+    }
+
+    #[test]
+    fn while_with_using_scopes_var() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(&mut rt, "let r = while t < 5 using { let t = 0 } do { t = t + 1 }; r");
+        // In this language, single top-level expressions are parsed, so run in a block
+        assert!(val.is_err());
+
+        let val = eval_str(
+            &mut rt,
+            "{ let r = while t < 5 using { let t = 0 } do { t = t + 1 }; r }",
+        )
+        .unwrap();
+        assert!(matches!(val, Value::Int(5)));
+
+        let outer_t = eval_str(&mut rt, "t");
+        assert!(outer_t.is_err());
+    }
+
+    #[test]
+    fn while_without_using_mutates_outer() {
+        let mut rt = RuntimeBuilder::new().build();
+        eval_str(&mut rt, "let t = 0").unwrap();
+        let val = eval_str(&mut rt, "while t < 3 do { t = t + 1 }").unwrap();
+        assert!(matches!(val, Value::Int(3)));
+        let t_val = eval_str(&mut rt, "t").unwrap();
+        assert!(matches!(t_val, Value::Int(3)));
+    }
+
+    #[test]
+    fn while_block_cond_and_used_as_expression() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(
+            &mut rt,
+            "(while { let step = 1; t < 3 } using { let t = 0; let sum = 0 } do { t = t + 1; sum = sum + t; sum }) + 10",
+        )
+        .unwrap();
+        assert!(matches!(val, Value::Int(16)));
+    }
+
+    #[test]
+    fn while_zero_iterations_returns_unit() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(&mut rt, "while false do { 42 }").unwrap();
+        assert!(matches!(val, Value::Unit));
+    }
+
+    #[test]
+    fn while_zero_iterations_returns_using_value() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(&mut rt, "while false using { let t = 10; t } do { t = t + 1; t }").unwrap();
+        assert!(matches!(val, Value::Int(10)));
+
+        let unit_val = eval_str(&mut rt, "while false using { let t = 10 } do { 42 }").unwrap();
+        assert!(matches!(unit_val, Value::Unit));
+    }
+
+    #[test]
+    fn while_last_write_wins_across_types() {
+        let mut rt = RuntimeBuilder::new().build();
+        let val = eval_str(
+            &mut rt,
+            "while t < 2 using { let t = 0 } do { t = t + 1; if t == 1 { 10 } else { \"done\" } }",
+        )
+        .unwrap();
+        match val {
+            Value::String(cid) => assert_eq!(rt.get_constant(cid).as_deref(), Some("done")),
+            other => panic!("expected string, got {}", other.meta_type()),
+        }
+    }
+
+    #[test]
+    fn while_non_bool_cond_errors_and_restores_env() {
+        let mut rt = RuntimeBuilder::new().build();
+        eval_str(&mut rt, "let sentinel = 99").unwrap();
+        let err = eval_str(&mut rt, "while 1 using { let sentinel = 0 } do { 2 }");
+        assert!(err.is_err());
+        let after = eval_str(&mut rt, "sentinel").unwrap();
+        assert!(matches!(after, Value::Int(99)));
     }
 }

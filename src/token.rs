@@ -7,6 +7,7 @@ pub enum Token {
     Bang,
     BangEqual,
     Comma,
+    Do,
     Echo,
     Else,
     Eof,
@@ -32,6 +33,8 @@ pub enum Token {
     Star,
     StringLiteral {start : usize, end : usize},
     True,
+    Using,
+    While,
 }
 impl Display for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -62,6 +65,9 @@ impl Display for Token {
             Token::Semicolon => write!(f, ";"),
             Token::Else => write!(f, "else"),
             Token::If => write!(f, "if"),
+            Token::While => write!(f, "while"),
+            Token::Using => write!(f, "using"),
+            Token::Do => write!(f, "do"),
             Token::FloatLiteral(n) => write!(f, "float({})", n),
             Token::StringLiteral { start, end } => write!(f, "strliteral({}, {})", start, end),
         }
@@ -74,6 +80,7 @@ impl Token {
             Token::Bang => -990,
             Token::BangEqual => 20,
             Token::Comma => -992,
+            Token::Do => -990,
             Token::Echo => -992,
             Token::Else => -990,
             Token::Eof => -1000,
@@ -97,6 +104,8 @@ impl Token {
             Token::Semicolon => -10,
             Token::Star => 40,
             Token::True => 0,
+            Token::Using => -990,
+            Token::While => -990,
             Token::FloatLiteral(_) => 0,
             Token::StringLiteral { start : _, end : _ } => 0,
         }
@@ -107,6 +116,7 @@ impl Token {
             Token::Equal => 10,
             Token::LParen => 0,
             Token::If => 0,
+            Token::While => 0,
             other => other.lp(),
         }
     }
@@ -119,6 +129,7 @@ impl Token {
             Token::LParen => -990,
             Token::LBrace => 0,
             Token::If => 0,
+            Token::While => 0,
             other => other.lp(),
         }
     }
@@ -228,6 +239,9 @@ impl Tokenizer {
             b"false" => Token::False,
             b"if" => Token::If,
             b"else" => Token::Else,
+            b"while" => Token::While,
+            b"using" => Token::Using,
+            b"do" => Token::Do,
             _ => Token::Ident { start, end }
         }
     }
