@@ -393,6 +393,9 @@ pub(crate) mod env {
                     match (old_val, val) {
                         (Value::Bool(old), Value::Bool(new)) => *old = new,
                         (Value::Int(old), Value::Int(new)) => *old = new,
+                        (Value::String(old), Value::String(new)) => *old = new,
+                        (Value::Function(old), Value::Function(new)) => *old = new,
+                        (Value::Float(old), Value::Float(new)) => *old = new,
                         (Value::Unit, Value::Unit) => {}
                         (old, new) => {
                             return Err(SetVarError::MismatchedTypes(
