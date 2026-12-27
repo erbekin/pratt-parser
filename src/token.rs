@@ -208,6 +208,20 @@ impl Tokenizer {
                         self.token_buf.push(Token::Bang);
                     }
                 }
+                // line comment '//'
+                b'/' => {
+                    if let Some(true) = self.try_eat(b'/') {
+                        while let Some(c) = self.next() {
+                            if c == b'\n' {
+                                break;
+                            }
+                        }
+                    } else {
+                        bail!(
+                            "TokenError: unrecognized character in the input stream : /"
+                        )
+                    }
+                }
                 // only case is string literal
                 b'"' => {
                     let tok = self.string_literal(self.ip - 1)?;

@@ -5,4 +5,5 @@ pub mod value;
 pub mod runtime;
 pub mod constbl;
 pub mod repl;
+pub mod runner;
 pub mod native;

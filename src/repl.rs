@@ -14,7 +14,7 @@ fn printflush(text: &str) {
 
 
 
-fn build_runtime() -> Runtime {
+pub fn build_runtime() -> Runtime {
     let mut runtime_builder = RuntimeBuilder::new();
 
     crate::native::core_functions::define_all(&mut runtime_builder);

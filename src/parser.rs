@@ -30,6 +30,22 @@ impl<'c> Parser<'c> {
         }
     }
 
+    pub fn parse_program(mut self) -> anyhow::Result<Vec<Expr>> {
+        let mut exprs = Vec::new();
+        loop {
+            while let Some(true) = self.try_eat(|t| t == &Token::Semicolon) {}
+            match self.peek() {
+                Some(Token::Eof) | None => break,
+                _ => {
+                    let e = self.expr(0)?;
+                    exprs.push(e);
+                    let _ = self.try_eat(|t| t == &Token::Semicolon);
+                }
+            }
+        }
+        Ok(exprs)
+    }
+
     // parse an expression with given limit
     fn expr(&mut self, limit: isize) -> anyhow::Result<Expr> {
         let mut left = Box::new(self.nud()?);
