@@ -356,7 +356,7 @@ impl Runtime {
                 .collect::<anyhow::Result<_>>()?
         };
         let mut borrow_mut = native_fn.borrow_mut();
-        borrow_mut.call(&args)
+        borrow_mut.call(&args, &self.constants)
     }
     pub fn debug_env(&self) {
         self.current_env.borrow().debug_print();
@@ -615,6 +615,17 @@ mod tests {
         };
         assert!(t1 > 0.0);
         assert!(t2 >= t1);
+    }
+
+    #[test]
+    fn print_returns_unit_and_checks_arity() {
+        let mut builder = RuntimeBuilder::new();
+        crate::native::core_functions::define_all(&mut builder);
+        let mut rt = builder.build();
+
+        assert!(matches!(eval_str(&mut rt, "print(\"Hello World\")").unwrap(), Value::Unit));
+        assert!(matches!(eval_str(&mut rt, "print(42)").unwrap(), Value::Unit));
+        assert!(eval_str(&mut rt, "print()").is_err());
     }
 
     #[test]
